@@ -9,7 +9,7 @@ async function initialize(){
     py.FS.writeFile('/tmp/'+wheel,new Uint8Array(await response.arrayBuffer()));
   }
   await py.runPythonAsync(`import zipfile, site\nfor wheel in ('openpyxl.whl','et_xmlfile.whl'):\n    with zipfile.ZipFile('/tmp/'+wheel) as archive:\n        archive.extractall(site.getsitepackages()[0])`);
-  for(const file of ['app.py','data_layer.py','backend.py']){
+  for(const file of ['app.py','data_layer.py','anomaly.py','backend.py']){
     const response=await fetch('./python/'+file);
     if(!response.ok)throw new Error('计算程序加载失败');
     py.FS.writeFile('/home/pyodide/'+file,await response.text());
