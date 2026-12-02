@@ -30,6 +30,7 @@ headers.forEach((button,i)=>{const label=document.createElement('label');label.c
 showSort();
 updateColumns();
 const trendColors=['#2475ed','#00ad68','#d89900','#a34fc0','#d65b52','#34879a','#795548','#687080'];
+const hiddenTrends=new Map();
 function svgElement(name,attrs={},text){const node=document.createElementNS('http://www.w3.org/2000/svg',name);for(const [key,value] of Object.entries(attrs))node.setAttribute(key,value);if(text!==undefined)node.textContent=text;return node}
 function renderTrend(rows,key,root){
   root.replaceChildren();
@@ -39,28 +40,32 @@ function renderTrend(rows,key,root){
   const days=[];let current=new Date(dates[0]+'T00:00:00Z'),end=new Date(dates[dates.length-1]+'T00:00:00Z');
   while(current<=end){days.push(current.toISOString().slice(0,10));current.setUTCDate(current.getUTCDate()+1)}
   const series=[...new Set(available.map(row=>row['批次类型']))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
-  const width=Math.max(760,days.length*86+95),height=270,left=70,right=25,top=32,bottom=48,plotW=width-left-right,plotH=height-top-bottom;
   const values=available.map(row=>row[key]),min=Math.min(0,...values),max=Math.max(0,...values),span=max-min||1;
   const low=min<0?min-span*.08:0,high=max>0?max+span*.12:span*.12;
-  const x=i=>left+(days.length===1?plotW/2:i*plotW/(days.length-1)),y=v=>top+(high-v)/(high-low)*plotH;
-  const svg=svgElement('svg',{viewBox:`0 0 ${width} ${height}`,width,height,role:'img','aria-label':`${key}，按日期和批次类型汇总`});
   const axisFormat=v=>key==='接通转化率'?(v*100).toFixed(2)+'%':new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2}).format(v);
-  for(let i=0;i<=4;i++){const value=low+(high-low)*i/4,py=y(value);svg.append(svgElement('line',{x1:left,y1:py,x2:width-right,y2:py,class:'trend-grid'}),svgElement('text',{x:left-10,y:py+4,'text-anchor':'end',class:'trend-axis'},axisFormat(value)))}
+  const left=Math.max(70,...Array.from({length:5},(_,i)=>axisFormat(low+(high-low)*i/4).length*8+16));
+  const width=Math.max(760,days.length*86+left+25),height=270,right=25,top=32,bottom=48,plotW=width-left-right,plotH=height-top-bottom;
+  const x=i=>left+(days.length===1?plotW/2:i*plotW/(days.length-1)),y=v=>top+(high-v)/(high-low)*plotH;
+  const svg=svgElement('svg',{viewBox:`${left} 0 ${width-left} ${height}`,width:width-left,height,role:'img','aria-label':`${key}，按日期和批次类型汇总`});
+  const axis=svgElement('svg',{viewBox:`0 0 ${left} ${height}`,width:left,height,'aria-hidden':'true',class:'trend-y-axis'});
+  for(let i=0;i<=4;i++){const value=low+(high-low)*i/4,py=y(value);svg.append(svgElement('line',{x1:left,y1:py,x2:width-right,y2:py,class:'trend-grid'}));axis.append(svgElement('text',{x:left-10,y:py+4,'text-anchor':'end',class:'trend-axis'},axisFormat(value)))}
   days.forEach((day,i)=>svg.append(svgElement('text',{x:x(i),y:height-15,'text-anchor':'middle',class:'trend-axis'},day)));
   const labelPositions=new Map();
   for(const [index,type] of series.entries()){
     const color=trendColors[index%trendColors.length],byDate=new Map(available.filter(row=>row['批次类型']===type).map(row=>[row['日期'],row[key]]));
+    const group=svgElement('g',{'data-series-index':index});svg.append(group);
     let previous=null;
     days.forEach((day,i)=>{const value=byDate.get(day);if(value===undefined){previous=null;return}const px=x(i),py=y(value);
-      if(previous){const mid=(previous.x+px)/2;svg.append(svgElement('path',{d:`M ${previous.x} ${previous.y} C ${mid} ${previous.y}, ${mid} ${py}, ${px} ${py}`,fill:'none',stroke:color,'stroke-width':2}))}
-      const point=svgElement('circle',{cx:px,cy:py,r:4,fill:'#fff',stroke:color,'stroke-width':2,tabindex:'0','aria-label':`${day} ${type} ${key} ${format(value,key)}`});point.append(svgElement('title',{},`${day} ${type} ${format(value,key)}`));svg.append(point);
+      if(previous){const mid=(previous.x+px)/2;group.append(svgElement('path',{d:`M ${previous.x} ${previous.y} C ${mid} ${previous.y}, ${mid} ${py}, ${px} ${py}`,fill:'none',stroke:color,'stroke-width':2}))}
+      const point=svgElement('circle',{cx:px,cy:py,r:4,fill:'#fff',stroke:color,'stroke-width':2,tabindex:'0','aria-label':`${day} ${type} ${key} ${format(value,key)}`});point.append(svgElement('title',{},`${day} ${type} ${format(value,key)}`));group.append(point);
       const labelY=Math.max(12,py-10),used=labelPositions.get(day)||[];
-      if(days.length<=14&&series.length<=4&&used.every(pos=>Math.abs(pos-labelY)>=15)){svg.append(svgElement('text',{x:px,y:labelY,'text-anchor':'middle',class:'trend-value'},format(value,key)));used.push(labelY);labelPositions.set(day,used)}
+      if(days.length<=14&&series.length<=4&&used.every(pos=>Math.abs(pos-labelY)>=15)){group.append(svgElement('text',{x:px,y:labelY,'text-anchor':'middle',class:'trend-value'},format(value,key)));used.push(labelY);labelPositions.set(day,used)}
       previous={x:px,y:py};
     });
   }
-  const scroll=cell('div','');scroll.className='trend-scroll';scroll.tabIndex=0;scroll.setAttribute('aria-label',`${key}趋势图，可横向滚动`);scroll.append(svg);root.append(scroll);scroll.scrollLeft=scroll.scrollWidth;
-  const legend=cell('div','');legend.className='trend-legend';series.forEach((type,index)=>{const item=cell('span','');const line=cell('span','');line.className='trend-legend-line';line.style.backgroundColor=trendColors[index%trendColors.length];item.append(line,document.createTextNode(type));legend.append(item)});root.append(legend);
+  const scroll=cell('div','');scroll.className='trend-scroll';scroll.tabIndex=0;scroll.setAttribute('aria-label',`${key}趋势图，可横向滚动`);scroll.append(svg);const plot=cell('div','');plot.className='trend-plot';plot.append(axis,scroll);root.append(plot);scroll.scrollLeft=scroll.scrollWidth;
+  const hidden=hiddenTrends.get(key)||new Set();hiddenTrends.set(key,hidden);
+  const legend=cell('div','');legend.className='trend-legend';series.forEach((type,index)=>{const item=cell('button','');item.type='button';const line=cell('span','');line.className='trend-legend-line';line.style.backgroundColor=trendColors[index%trendColors.length];item.append(line,document.createTextNode(type));const group=svg.querySelector(`[data-series-index="${index}"]`);function update(){const visible=!hidden.has(type);group.style.display=visible?'':'none';item.setAttribute('aria-pressed',String(visible));item.setAttribute('aria-label',`${type}，${visible?'点击隐藏':'点击显示'}曲线`)}item.addEventListener('click',()=>{if(hidden.has(type))hidden.delete(type);else hidden.add(type);update()});update();legend.append(item)});root.append(legend);
 }
 async function load(){
   const id=++requestId,p=params();p.set('page',page);loading=true;loadFailed=false;updateExportState();document.querySelector('#error').textContent='';

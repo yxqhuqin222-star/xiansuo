@@ -22051,7 +22051,7 @@ function Ny({ element: e, label: t }) {
 	}, u = () => {
 		for (let t of e.options) t.selected = !1;
 		e.dispatchEvent(new Event("change", { bubbles: !0 }));
-	}, d = n.filter((e) => e.label.toLocaleLowerCase().includes(o.toLocaleLowerCase())), f = () => {
+	}, d = n.filter((e) => e.label.toLocaleLowerCase().includes(o.trim().toLocaleLowerCase())), f = () => {
 		let t = new Set(d.map((e) => e.id));
 		for (let n of e.options) t.has(n.value) && (n.selected = !0);
 		e.dispatchEvent(new Event("change", { bubbles: !0 }));
@@ -22092,7 +22092,7 @@ function Ny({ element: e, label: t }) {
 							onKeyDown: (e) => {
 								e.key === "Enter" && e.preventDefault();
 							},
-							placeholder: "搜索选项",
+							placeholder: `搜索${t}`,
 							"aria-label": `搜索${t}`
 						})
 					}),

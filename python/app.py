@@ -11,10 +11,13 @@ from urllib.parse import parse_qs, urlsplit
 
 from openpyxl import Workbook
 
+from anomaly import compare, read_counts, save_counts
 from data_layer import KEYS, aggregate_rows, connect, detail, filter_rows, read_batch_types, replace_sources, sources, summarize
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / 'data' / 'dashboard.sqlite3'
+ANOMALY_DB = ROOT / 'data' / 'rate-monitor.sqlite3'
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 SOURCE_FILES = {'经营': ROOT / 'jingyinglirun_demo.xlsx', '线索': ROOT / 'xiansuoloudou.xlsx'}
 BATCH_TYPES_FILE = ROOT / 'xiansuoleixin.xlsx'
 DEPARTMENTS = ('小学', '初中', '高中', '自拼')
@@ -108,17 +111,52 @@ def export_workbook(params, db_path=DB):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def json_response(self, status, data):
+        body = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def check_local_post(self, content_type):
+        origin = self.headers.get('Origin')
+        port = self.server.server_port
+        if self.headers.get('Content-Type') != content_type or (
+            origin and origin not in (f'http://127.0.0.1:{port}', f'http://localhost:{port}')
+        ):
+            raise ValueError('请求来源或格式无效')
+
+    def upload_rates(self):
+        self.check_local_post('application/octet-stream')
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+        except ValueError as exc:
+            raise ValueError('文件大小无效') from exc
+        if not 0 < length <= MAX_UPLOAD_BYTES:
+            raise ValueError('请选择不超过 20 MB 的 .xlsx 文件')
+        content = self.rfile.read(length)
+        if len(content) != length:
+            raise ValueError('文件未传完整，请重新上传')
+        return save_counts(ANOMALY_DB, read_counts(content))
+
     def do_POST(self):
         url = urlsplit(self.path)
+        if url.path == '/api/rate-monitor':
+            try:
+                self.json_response(200, self.upload_rates())
+            except ValueError as exc:
+                self.json_response(400, {'error': str(exc)})
+            except (sqlite3.Error, OSError):
+                self.json_response(500, {'error': '无法保存本地监控数据'})
+            return
         if url.path != '/api/refresh':
             self.send_error(404)
             return
         try:
             # Reject ordinary cross-origin form submissions to this local service.
-            origin = self.headers.get('Origin')
-            port = self.server.server_port
-            if self.headers.get('Content-Type') != 'application/json' or (origin and origin not in (f'http://127.0.0.1:{port}', f'http://localhost:{port}')):
-                raise ValueError('请求来源或格式无效')
+            self.check_local_post('application/json')
             read_batch_types(BATCH_TYPES_FILE)
             inputs = []
             for kind, path in SOURCE_FILES.items():
@@ -134,16 +172,19 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, sqlite3.Error, OSError) as exc:
             body = {'error': str(exc)}
             status = 400 if isinstance(exc, ValueError) else 500
-        payload = json.dumps(body, ensure_ascii=False).encode()
-        self.send_response(status)
-        self.send_header('Content-Type', 'application/json; charset=utf-8')
-        self.send_header('Cache-Control', 'no-store')
-        self.send_header('Content-Length', str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
+        self.json_response(status, body)
 
     def do_GET(self):
         url = urlsplit(self.path)
+        if url.path == '/api/rate-monitor':
+            try:
+                requested = parse_qs(url.query).get('date', [''])[0]
+                self.json_response(200, compare(ANOMALY_DB, requested))
+            except ValueError as exc:
+                self.json_response(400, {'error': str(exc)})
+            except (sqlite3.Error, OSError):
+                self.json_response(500, {'error': '无法读取本地监控数据'})
+            return
         if url.path in ('/api/dashboard', '/api/export'):
             try:
                 params = parse_qs(url.query)
@@ -170,11 +211,17 @@ class Handler(BaseHTTPRequestHandler):
             body = (ROOT / 'web' / url.path[1:]).read_bytes()
             self.send_response(200)
             self.send_header('Content-Type', 'font/woff2')
-        elif url.path in ('/', '/style.css', '/app.js', '/ui.css', '/ui.js'):
-            name = 'index.html' if url.path == '/' else url.path[1:]
+        elif url.path in ('/', '/batch-monitor', '/rate-monitor', '/rate-monitor.js',
+                         '/style.css', '/app.js', '/ui.css', '/ui.js'):
+            name = {'/': 'index.html', '/batch-monitor': 'index.html',
+                    '/rate-monitor': 'rate-monitor.html'}.get(url.path, url.path[1:])
             body = (ROOT / 'web' / ('dist' if name in ('ui.css', 'ui.js') else '') / name).read_bytes()
+            if name == 'index.html':
+                entry = '<a class="secondary-button module-link" href="/rate-monitor">转率异常监控</a>'
+                body = body.replace(b'<!-- local module link -->', entry.encode(), 1)
             self.send_response(200)
-            self.send_header('Content-Type', {'index.html': 'text/html', 'style.css': 'text/css', 'app.js': 'text/javascript', 'ui.js': 'text/javascript', 'ui.css': 'text/css'}[name] + '; charset=utf-8')
+            content_type = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript'}
+            self.send_header('Content-Type', content_type[Path(name).suffix] + '; charset=utf-8')
         else:
             self.send_error(404)
             return
