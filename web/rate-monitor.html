@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>转率异常监控</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/ui.js"></script>
+  <script src="/rate-monitor.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="top-inner"><a class="brand monitor-home" href="/">← 批次数据监控</a><span class="top-note">本地数据看板</span></div></header>
+  <main class="monitor-shell">
+    <header class="intro"><h1>转率异常监控</h1></header>
+
+    <section class="filters" aria-labelledby="upload-title">
+      <div class="section-head"><h2 id="upload-title">上传数据</h2></div>
+      <form id="rate-upload" class="monitor-upload">
+        <label>选择 Excel 文件<input type="file" id="rate-file" accept=".xlsx" required></label>
+        <button class="primary" type="submit">上传并分析</button>
+      </form>
+      <p class="upload-status" id="rate-upload-status" role="status"></p>
+      <p class="error" id="rate-upload-error" role="alert"></p>
+    </section>
+
+    <section class="details" aria-labelledby="result-title">
+      <div class="section-head"><h2 id="result-title">降幅排行</h2><button class="text-button" id="rate-reset" type="button" hidden>重置筛选</button></div>
+      <p class="error" id="rate-error" role="alert"></p>
+      <p id="rate-empty" class="empty" role="status">正在读取已导入数据…</p>
+      <div id="rate-results" hidden>
+        <form id="rate-filters" class="monitor-filters">
+          <div class="field-wrap">
+            <select id="rate-date" multiple hidden tabindex="-1" aria-hidden="true"></select>
+            <div data-control="rate-date" data-label="分析日期"></div>
+          </div>
+          <div class="field-wrap">
+            <select id="rate-baseline" multiple hidden tabindex="-1" aria-hidden="true"></select>
+            <div data-control="rate-baseline" data-label="对比基准"></div>
+          </div>
+          <div class="field-wrap">
+            <select id="rate-metric" multiple hidden tabindex="-1" aria-hidden="true"></select>
+            <div data-control="rate-metric" data-label="指标"></div>
+          </div>
+          <div class="field-wrap">
+            <select id="rate-pool" multiple hidden tabindex="-1" aria-hidden="true"></select>
+            <div data-control="rate-pool" data-label="外呼池"></div>
+          </div>
+          <div class="field-wrap">
+            <select id="rate-period" multiple hidden tabindex="-1" aria-hidden="true"></select>
+            <div data-control="rate-period" data-label="流量期次"></div>
+          </div>
+          <div class="field-wrap">
+            <select id="rate-batch" multiple hidden tabindex="-1" aria-hidden="true"></select>
+            <div data-control="rate-batch" data-label="批次"></div>
+          </div>
+        </form>
+        <ul class="monitor-coverage" id="rate-coverage" aria-label="对比覆盖情况"></ul>
+        <p id="rate-list-status" class="muted" role="status"></p>
+        <div class="table-wrap monitor-table" id="rate-table" tabindex="0" aria-label="降幅排行表，可横向滚动">
+          <table>
+            <thead><tr><th scope="col">批次</th><th scope="col">外呼池</th><th scope="col">流量期次</th><th scope="col">指标</th><th scope="col">对比</th><th scope="col">分析日期</th><th scope="col">分析日期转率</th><th scope="col">基准转率</th><th scope="col" aria-sort="descending">降幅（百分点）↓</th><th scope="col">相对降幅</th></tr></thead>
+            <tbody id="rate-rows"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="rate-pages">
+          <button id="rate-prev" type="button">上一页</button><span id="rate-page"></span><button id="rate-next" type="button">下一页</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -18,13 +18,13 @@ function SelectControl({element,label}) {
   },[element]);
   const update=(id,checked)=>{for(const option of element.options)if(option.value===id)option.selected=checked;element.dispatchEvent(new Event('change',{bubbles:true}))};
   const clear=()=>{for(const option of element.options)option.selected=false;element.dispatchEvent(new Event('change',{bubbles:true}))};
-  const shown=options.filter(o=>o.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  const shown=options.filter(o=>o.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const selectShown=()=>{const ids=new Set(shown.map(o=>o.id));for(const option of element.options)if(ids.has(option.value))option.selected=true;element.dispatchEvent(new Event('change',{bubbles:true}))};
   const selectedText=selected.map(id=>options.find(o=>o.id===id)?.label ?? id).join('、');
   return <div className="filter-control"><span className="label" id={`${element.id}-label`}>{label}</span>
     <details ref={details} className="multi-select" onKeyDown={e=>{if(e.key==='Escape'){details.current.open=false;details.current.querySelector('summary').focus()}}}>
       <summary aria-labelledby={`${element.id}-label ${element.id}-value`}><span id={`${element.id}-value`} className="multi-select__value" title={selectedText || undefined}>{selected.length ? selectedText : `全部${label==='流量期次'?'期次':label==='线索批次'?'批次':label}`}</span><span aria-hidden="true" className="multi-select__chevron">⌄</span></summary>
-      <div className="multi-select__panel"><div className="multi-select__toolbar"><input type="search" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}} placeholder="搜索选项" aria-label={`搜索${label}`}/></div><div className="multi-select__actions"><button type="button" onClick={selectShown} disabled={!shown.length}>{query ? '全选搜索结果' : '全选'}</button><button type="button" onClick={clear}>清空</button></div>
+      <div className="multi-select__panel"><div className="multi-select__toolbar"><input type="search" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')e.preventDefault()}} placeholder={`搜索${label}`} aria-label={`搜索${label}`}/></div><div className="multi-select__actions"><button type="button" onClick={selectShown} disabled={!shown.length}>{query ? '全选搜索结果' : '全选'}</button><button type="button" onClick={clear}>清空</button></div>
         <div className="multi-select__options">{shown.length ? shown.map(o=><label key={o.id} className="multi-select__option"><input type="checkbox" checked={selected.includes(o.id)} onChange={e=>update(o.id,e.target.checked)}/><span>{o.label}</span></label>) : <p className="multi-select__empty">没有匹配的选项</p>}</div>
       </div>
     </details></div>;

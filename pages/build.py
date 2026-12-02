@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as temp:
         if len(wheels) != 1:
             raise SystemExit(f'无法定位 {prefix} 组件')
         shutil.copy2(wheels[0], runtime / destination)
-for name in ('app.py', 'data_layer.py'):
+for name in ('app.py', 'data_layer.py', 'anomaly.py'):
     shutil.copy2(root / name, output / 'python' / name)
 shutil.copy2(root / 'pages/backend.py', output / 'python/backend.py')
 for name in ('worker.js', 'client.js'):
