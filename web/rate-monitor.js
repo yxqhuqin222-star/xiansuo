@@ -5,6 +5,9 @@ const filters = Object.fromEntries(
 );
 const resetButton = byId('rate-reset');
 const uploadForm = byId('rate-upload');
+const snapshotUrl = document.body.dataset.snapshot;
+const snapshotRange = byId('rate-snapshot-range');
+let snapshotRequest;
 const states = {
   empty: byId('rate-empty'),
   results: byId('rate-results'),
@@ -26,6 +29,21 @@ async function request(url, options) {
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || '请求失败，请重试');
   return result;
+}
+
+async function getReport(day) {
+  if (!snapshotUrl) {
+    const query = day ? '?' + new URLSearchParams({date: day}) : '';
+    return request('/api/rate-monitor' + query);
+  }
+  snapshotRequest ??= request(snapshotUrl, {cache: 'no-cache'}).catch(() => {
+    snapshotRequest = undefined;
+    throw new Error('无法读取公开快照，请刷新页面重试。');
+  });
+  const {dates, reports} = await snapshotRequest;
+  const report = reports[day || dates[0]];
+  if (!report) throw new Error('所选日期没有已发布的数据。');
+  return {...report, dates};
 }
 
 const comparisonLabel = label => label === '上周同星期' ? '上周' : label;
@@ -51,10 +69,13 @@ async function loadReports(preferredDay) {
   for (const id of ['rate-table', 'rate-pages', 'rate-coverage']) byId(id).hidden = true;
   try {
     if (!dates.length || preferredDay) {
-      const query = preferredDay ? '?' + new URLSearchParams({date: preferredDay}) : '';
-      const initial = await request('/api/rate-monitor' + query);
+      const initial = await getReport(preferredDay);
       if (requestId !== reportRequest) return;
       dates = initial.dates;
+      if (snapshotRange) {
+        snapshotRange.textContent = dates.length === 1 ? '数据日期 ' + dates[0] :
+          '数据日期 ' + dates.at(-1) + ' 至 ' + dates[0];
+      }
       states.results.hidden = !initial.date;
       states.empty.hidden = Boolean(initial.date);
       resetButton.hidden = !initial.date;
@@ -73,7 +94,7 @@ async function loadReports(preferredDay) {
     for (let offset = 0; offset < target.length; offset += 4) {
       await Promise.all(target.slice(offset, offset + 4).map(async day => {
         if (reportsByDate.has(day)) return;
-        const result = await request('/api/rate-monitor?' + new URLSearchParams({date: day}));
+        const result = await getReport(day);
         if (requestId === reportRequest) reportsByDate.set(day, result);
       }));
       if (requestId !== reportRequest) return;
@@ -123,14 +144,13 @@ function selectedCoverage(item, pools, metrics) {
   };
 }
 
-function rateText([numerator, denominator], metric) {
+function rateCell(row, percent, metric) {
   const digits = metric === '接通转化率' ? 2 : 1;
-  return (numerator * 100 / denominator).toFixed(digits) + '%';
+  row.insertCell().textContent = percent.toFixed(digits) + '%';
 }
 
-function rateCell(row, counts, metric) {
-  const cell = row.insertCell();
-  cell.textContent = rateText(counts, metric);
+function percent([numerator, denominator]) {
+  return numerator * 100 / denominator;
 }
 
 function renderRank() {
@@ -172,8 +192,8 @@ function renderRank() {
     for (const text of [item.batch, item.pool || '—', item.period || '—', item.metric, comparisonLabel(item.comparison), item.date]) {
       row.insertCell().textContent = text;
     }
-    rateCell(row, item.current, item.metric);
-    rateCell(row, item.baseline, item.metric);
+    rateCell(row, item.current_pct ?? percent(item.current), item.metric);
+    rateCell(row, item.baseline_pct ?? percent(item.baseline), item.metric);
     row.insertCell().textContent = item.drop < 0.01 ? '<0.01' : item.drop.toFixed(2);
     row.insertCell().textContent = item.relative_drop < 0.0001 ? '<0.01%' :
       (item.relative_drop * 100).toFixed(2) + '%';
@@ -205,7 +225,7 @@ resetButton.addEventListener('click', () => {
 byId('rate-prev').addEventListener('click', () => { page--; renderRank(); });
 byId('rate-next').addEventListener('click', () => { page++; renderRank(); });
 
-uploadForm.addEventListener('submit', async event => {
+uploadForm?.addEventListener('submit', async event => {
   event.preventDefault();
   const file = byId('rate-file').files[0];
   if (!file) return;

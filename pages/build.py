@@ -37,17 +37,42 @@ for name in ('app.py', 'data_layer.py', 'anomaly.py'):
 shutil.copy2(root / 'pages/backend.py', output / 'python/backend.py')
 for name in ('worker.js', 'client.js'):
     shutil.copy2(root / 'pages' / name, output / name)
-for name in ('style.css', 'app.js', 'favicon.ico'):
+for name in ('style.css', 'app.js', 'rate-monitor.js', 'favicon.ico'):
     shutil.copy2(root / 'web' / name, output / name)
 shutil.copytree(root / 'web/fonts', output / 'fonts')
 for name in ('ui.js', 'ui.css'):
     shutil.copy2(root / 'web/dist' / name, output / name)
-html = (root / 'web/index.html').read_text()
-for asset in ('favicon.ico', 'style.css', 'app.js', 'ui.css', 'ui.js'):
-    html = html.replace('"/' + asset + '"', '"./' + asset + '"')
+
+
+def read_html(name, scripts):
+    html = (root / 'web' / name).read_text()
+    for asset in ('favicon.ico', 'style.css', 'ui.css', 'ui.js', *scripts):
+        html = html.replace('"/' + asset + '"', '"./' + asset + '"')
+    return html.replace('本地数据看板', '公开数据快照')
+
+
+html = read_html('index.html', ('app.js',))
+html = html.replace(
+    '<!-- local module link -->',
+    '<a class="secondary-button module-link" href="./rate-monitor.html">转率异常监控</a>',
+)
 html = html.replace('<script src="./app.js" defer></script>', '<script src="./client.js" defer></script><script src="./app.js" defer></script>')
-html = html.replace('本地数据看板', '公开数据快照').replace('>更新数据</button>', '>刷新数据</button>')
+html = html.replace('>更新数据</button>', '>刷新数据</button>')
 (output / 'index.html').write_text(html)
+
+rate_html = read_html('rate-monitor.html', ('rate-monitor.js',))
+rate_html = rate_html.replace('<body>', '<body data-snapshot="./snapshot/rate-monitor.json">')
+rate_html = rate_html.replace('href="/"', 'href="./"')
+upload_start = rate_html.index('    <section class="filters" aria-labelledby="upload-title">')
+upload_end = rate_html.index('    </section>', upload_start) + len('    </section>')
+rate_html = rate_html[:upload_start] + rate_html[upload_end:]
+rate_html = rate_html.replace(
+    '<h1>转率异常监控</h1>',
+    '<h1>转率异常监控</h1><p class="monitor-note" id="rate-snapshot-range"></p>',
+)
+rate_html = rate_html.replace('正在读取已导入数据…', '正在读取公开快照…')
+(output / 'rate-monitor.html').write_text(rate_html)
+
 js = (output / 'app.js').read_text()
 js = js.replace('const form=document', 'const dashboardFetch=window.dashboardFetch;\nconst form=document', 1).replace("fetch('/api/", "dashboardFetch('/api/")
 js = js.replace('loading||exporting||loadFailed', 'loading||exporting||loadFailed||!window.pagesDataReady')

@@ -5,10 +5,31 @@ from contextlib import closing
 from pathlib import Path
 
 from anomaly import COUNTS, DIMENSIONS, compare, read_counts, save_counts
+from pages.make_rate_snapshot import make_snapshot
 from test_data_layer import book
 
 
 class RateMonitorTests(unittest.TestCase):
+    def test_public_snapshot_keeps_rank_without_source_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db = Path(directory) / 'rates.sqlite3'
+            save_counts(db, {
+                '2026-12-01': {('寒4期', '甲', 'act_A'): (100, 50, 10, 3)},
+                '2026-12-02': {('寒4期', '甲', 'act_A'): (100, 50, 10, 1)},
+            })
+            snapshot = make_snapshot(db)
+
+        self.assertEqual(snapshot['dates'], ['2026-12-02', '2026-12-01'])
+        self.assertEqual(snapshot['reports']['2026-12-01']['declines'], [])
+        report = snapshot['reports']['2026-12-02']
+        self.assertEqual(report['batch_names'], ['act_A'])
+        item = next(row for row in report['declines'] if row['metric'] == '接通转化率')
+        self.assertEqual((item['current_pct'], item['baseline_pct'], item['drop']), (2, 6, 4))
+        self.assertEqual(set(item), {
+            'batch', 'pool', 'period', 'date', 'metric', 'comparison',
+            'drop', 'relative_drop', 'current_pct', 'baseline_pct',
+        })
+
     def test_compares_same_pool_and_batch_using_totals_across_departments(self):
         rows = [
             ['20261125', '小学', '一年级', '甲', '寒4期', 'A', 100, 60, 30, 18],
