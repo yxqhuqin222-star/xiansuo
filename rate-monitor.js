@@ -100,8 +100,9 @@ async function loadReports(preferredDay) {
       if (requestId !== reportRequest) return;
     }
     reports = target.map(day => reportsByDate.get(day));
+    const selectedBaselines = selectedValues('baseline');
     refillSelect('baseline', combinedValues(reports, report => report.comparisons.map(item => item.label)),
-      selectedValues('baseline'), comparisonLabel);
+      selectedBaselines.length ? selectedBaselines : ['昨天'], comparisonLabel);
     refillSelect('pool', combinedValues(reports, report => report.pools).sort());
     refillSelect('period', combinedValues(reports, report => report.periods).sort());
     refillSelect('batch', combinedValues(reports, report => report.batch_names).sort());
@@ -160,7 +161,7 @@ function renderRank() {
   const metrics = pickedMetrics.length ? pickedMetrics : reports[0].metrics;
   const matches = (values, value) => !values.length || values.includes(value);
   const batchSet = new Set(batches);
-  const rows = reports.flatMap(report => report.declines).filter(row =>
+  const rows = reports.flatMap(report => report.rate_rows ?? report.declines).filter(row =>
     matches(baselines, row.comparison) && metrics.includes(row.metric) &&
     matches(pools, row.pool) && matches(periods, row.period) &&
     (!batchSet.size || batchSet.has(row.batch)));
@@ -182,8 +183,10 @@ function renderRank() {
   }
   coverageList.replaceChildren(...coverage);
   coverageList.hidden = !coverage.length;
-  byId('rate-list-status').textContent = rows.length ? rows.length + ' 项下降' :
-    (hasComparable || periods.length || batches.length) ? '当前筛选下没有下降记录。' : '当前范围没有可比较记录。';
+  const declineCount = rows.filter(row => row.drop > 0).length;
+  byId('rate-list-status').textContent = declineCount ? declineCount + ' 项下降' :
+    rows.length ? '当前筛选下没有下降记录。' :
+      (hasComparable || periods.length || batches.length) ? '当前筛选下没有可比较记录。' : '当前范围没有可比较记录。';
 
   const tbody = byId('rate-rows');
   tbody.replaceChildren();
@@ -194,9 +197,14 @@ function renderRank() {
     }
     rateCell(row, item.current_pct ?? percent(item.current), item.metric);
     rateCell(row, item.baseline_pct ?? percent(item.baseline), item.metric);
-    row.insertCell().textContent = item.drop < 0.01 ? '<0.01' : item.drop.toFixed(2);
-    row.insertCell().textContent = item.relative_drop < 0.0001 ? '<0.01%' :
-      (item.relative_drop * 100).toFixed(2) + '%';
+    const dropCell = row.insertCell();
+    dropCell.classList.toggle('rate-decline', item.drop > 0);
+    dropCell.textContent = Math.abs(item.drop) < 0.01
+      ? (item.drop < 0 ? '-' : '') + '<0.01' : item.drop.toFixed(2);
+    row.insertCell().textContent = item.relative_drop == null ? '—' :
+      Math.abs(item.relative_drop) < 0.0001
+        ? (item.relative_drop < 0 ? '-' : '') + '<0.01%'
+        : (item.relative_drop * 100).toFixed(2) + '%';
   }
   byId('rate-table').hidden = !rows.length;
   const pages = Math.ceil(rows.length / pageSize);
