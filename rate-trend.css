@@ -1,6 +1,7 @@
 .rate-trend .intro{padding-bottom:18px}
 .rate-trend .trend-period{margin:5px 0 0}
-.rate-trend .monitor-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rate-trend .monitor-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rate-trend .monitor-filters .field-wrap:nth-child(4) .multi-select__panel{left:auto;right:0}
 .rate-trend .trend-metric{flex-wrap:wrap;row-gap:4px;margin-bottom:8px}
 .trend-metric p{margin:0;color:var(--muted);font-size:13px}
 .rate-trend .trend-scroll{position:relative}
@@ -28,7 +29,10 @@
 .trend-tooltip strong{display:block;margin-bottom:3px}
 .trend-tooltip div{display:flex;justify-content:space-between;gap:12px}
 .trend-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media(max-width:600px){
+@media(max-width:800px){
   .rate-trend .monitor-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rate-trend .monitor-filters .field-wrap:nth-child(even) .multi-select__panel{left:auto;right:0}
+}
+@media(max-width:600px){
   .rate-trend .trend-legend{gap:4px 12px}
 }
