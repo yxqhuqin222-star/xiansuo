@@ -1,4 +1,4 @@
-"""Build a self-contained GitHub Pages artifact without business data."""
+"""Build GitHub Pages assets, including optional local snapshots."""
 import hashlib
 import json
 import shutil
@@ -7,6 +7,8 @@ import sys
 import tempfile
 import urllib.request
 from pathlib import Path
+
+from add_trend_page import add_trend_page
 
 root = Path(__file__).resolve().parent.parent
 output = root / 'site-dist'
@@ -78,5 +80,8 @@ js = js.replace('const form=document', 'const dashboardFetch=window.dashboardFet
 js = js.replace('loading||exporting||loadFailed', 'loading||exporting||loadFailed||!window.pagesDataReady')
 js = js.replace('正在读取两份底表…', '正在加载公开数据…')
 (output / 'app.js').write_text(js)
+trend_snapshot = root / 'data/rate-trend.json'
+if trend_snapshot.is_file():
+    add_trend_page(output, trend_snapshot)
 (output / '.nojekyll').write_text('')
 print('Pages artifact built:', output)

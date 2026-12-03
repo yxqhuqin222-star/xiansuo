@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>转率趋势</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/rate-trend.css">
+  <script type="module" src="/ui.js"></script>
+  <script type="module" src="/rate-trend.js"></script>
+</head>
+<body data-snapshot="/rate-trend.json">
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand monitor-home" href="/">← 批次数据监控</a>
+      <span class="top-note">本地数据看板</span>
+    </div>
+  </header>
+  <main class="monitor-shell rate-trend">
+    <header class="intro">
+      <h1>转率趋势</h1>
+      <p class="monitor-note trend-period">2026 年 1–11 月 · 按日</p>
+    </header>
+    <p id="trend-status" class="monitor-note" role="status">正在读取数据…</p>
+    <div id="trend-results" hidden>
+      <section class="filters" aria-labelledby="trend-filter-heading">
+        <div class="section-head">
+          <h2 id="trend-filter-heading">筛选</h2>
+          <button type="reset" form="trend-filters" class="text-button">重置筛选</button>
+        </div>
+        <form id="trend-filters" class="monitor-filters">
+          <div class="field-wrap">
+            <select id="trend-departments" multiple hidden></select>
+            <div data-control="trend-departments" data-label="学部"></div>
+          </div>
+          <div class="field-wrap">
+            <select id="trend-grades" multiple hidden></select>
+            <div data-control="trend-grades" data-label="年级"></div>
+          </div>
+          <div class="field-wrap">
+            <select id="trend-pools" multiple hidden></select>
+            <div data-control="trend-pools" data-label="外呼池id"></div>
+          </div>
+        </form>
+      </section>
+      <section class="trends" aria-labelledby="connected-trend-heading">
+        <div class="section-head trend-metric">
+          <h2 id="connected-trend-heading">接通转率</h2>
+          <p>例子量 ÷ 接通线索量</p>
+        </div>
+        <div id="connected-trend"></div>
+      </section>
+      <section class="trends" aria-labelledby="pv-trend-heading">
+        <div class="section-head trend-metric">
+          <h2 id="pv-trend-heading">pv转率</h2>
+          <p>总转化PV ÷ 例子量</p>
+        </div>
+        <div id="pv-trend"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

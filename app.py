@@ -211,13 +211,24 @@ class Handler(BaseHTTPRequestHandler):
             body = (ROOT / 'web' / url.path[1:]).read_bytes()
             self.send_response(200)
             self.send_header('Content-Type', 'font/woff2')
+        elif url.path == '/rate-trend.json':
+            try:
+                body = (ROOT / 'data/rate-trend.json').read_bytes()
+            except FileNotFoundError:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json; charset=utf-8')
         elif url.path in ('/', '/batch-monitor', '/rate-monitor', '/rate-monitor.js',
+                         '/rate-trend', '/rate-trend.js', '/rate-trend.css',
                          '/style.css', '/app.js', '/ui.css', '/ui.js'):
             name = {'/': 'index.html', '/batch-monitor': 'index.html',
-                    '/rate-monitor': 'rate-monitor.html'}.get(url.path, url.path[1:])
+                    '/rate-monitor': 'rate-monitor.html',
+                    '/rate-trend': 'rate-trend.html'}.get(url.path, url.path[1:])
             body = (ROOT / 'web' / ('dist' if name in ('ui.css', 'ui.js') else '') / name).read_bytes()
             if name == 'index.html':
-                entry = '<a class="secondary-button module-link" href="/rate-monitor">转率异常监控</a>'
+                entry = ('<a class="secondary-button module-link" href="/rate-monitor">转率异常监控</a>'
+                         '<a class="secondary-button module-link" href="/rate-trend">转率趋势</a>')
                 body = body.replace(b'<!-- local module link -->', entry.encode(), 1)
             self.send_response(200)
             content_type = {'.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript'}
