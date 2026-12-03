@@ -12,7 +12,7 @@ START, END = date(2026, 1, 1), date(2026, 11, 30)
 DEPARTMENTS = ('小学', '初中', '高中')
 GRADES = ('一年级', '二年级', '三年级', '四年级', '五年级', '六年级',
           '初一', '初二', '初三', '高一', '高二', '高三')
-COLUMNS = ('统计日期', '学部', '年级', '外呼池id', '接通线索量', '例子量', '总转化PV')
+COLUMNS = ('统计日期', '学部', '年级', '外呼池id', '接通线索量', '例子量')
 
 # 国办发明电〔2025〕7号，起止日期均包含在放假区间内。
 HOLIDAYS = (
@@ -28,7 +28,7 @@ HOLIDAYS = (
 
 def snapshot(source):
     book = load_workbook(source, read_only=True, data_only=True)
-    totals = defaultdict(lambda: [0, 0, 0])
+    totals = defaultdict(lambda: [0, 0])
     try:
         table = iter(book['sheet'].values)
         headers = [str(value or '').strip() for value in next(table, ())]

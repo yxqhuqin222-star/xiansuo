@@ -32,6 +32,10 @@
         </div>
         <form id="trend-filters" class="monitor-filters">
           <div class="field-wrap">
+            <select id="trend-months" multiple hidden></select>
+            <div data-control="trend-months" data-label="月份"></div>
+          </div>
+          <div class="field-wrap">
             <select id="trend-departments" multiple hidden></select>
             <div data-control="trend-departments" data-label="学部"></div>
           </div>
@@ -51,13 +55,6 @@
           <p>例子量 ÷ 接通线索量</p>
         </div>
         <div id="connected-trend"></div>
-      </section>
-      <section class="trends" aria-labelledby="pv-trend-heading">
-        <div class="section-head trend-metric">
-          <h2 id="pv-trend-heading">pv转率</h2>
-          <p>总转化PV ÷ 例子量</p>
-        </div>
-        <div id="pv-trend"></div>
       </section>
     </div>
   </main>

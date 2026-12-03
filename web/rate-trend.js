@@ -2,23 +2,27 @@ const dayMs = 86_400_000;
 const filterKeys = ['departments', 'grades', 'pools'];
 const form = document.querySelector('#trend-filters');
 const selects = filterKeys.map(key => document.querySelector('#trend-' + key));
+const monthSelect = document.querySelector('#trend-months');
 const colors = {'小学': '#2667a7', '初中': '#18734f', '高中': '#8251a2'};
 const holidayColor = '#b42318';
 const percent = value => value == null ? '—' : (value * 100).toFixed(2) + '%';
 
-function aggregate(snapshot, dayCount) {
-  const choices = selects.map(select => new Set(Array.from(select.selectedOptions, option => Number(option.value))));
+const selection = select => new Set(Array.from(select.selectedOptions, option => Number(option.value)));
+
+function aggregate(snapshot, days) {
+  const choices = selects.map(selection);
+  const positions = new Map(days.map(({offset}, index) => [offset, index]));
   const departments = snapshot.departments.map((name, index) => ({
     name, color: colors[name], picked: !choices[0].size || choices[0].has(index),
-    totals: Array(dayCount).fill(null),
+    totals: Array(days.length).fill(null),
   }));
-  for (const [day, department, grade, pool, connected, examples, pv] of snapshot.rows) {
-    if (!departments[department].picked || (choices[1].size && !choices[1].has(grade)) ||
+  for (const [offset, department, grade, pool, connected, examples] of snapshot.rows) {
+    const day = positions.get(offset);
+    if (day === undefined || !departments[department].picked || (choices[1].size && !choices[1].has(grade)) ||
         (choices[2].size && !choices[2].has(pool))) continue;
-    const total = departments[department].totals[day] ??= [0, 0, 0];
+    const total = departments[department].totals[day] ??= [0, 0];
     total[0] += connected;
     total[1] += examples;
-    total[2] += pv;
   }
   return departments.filter(item => item.picked);
 }
@@ -69,7 +73,7 @@ function legendItem(tag, label, color) {
   return item;
 }
 
-function makeChart(root, label, days, holidays) {
+function makeChart(root) {
   const plot = document.createElement('div');
   plot.className = 'trend-plot';
   const axis = document.createElement('div');
@@ -79,7 +83,7 @@ function makeChart(root, label, days, holidays) {
   scroller.className = 'trend-scroll';
   scroller.tabIndex = 0;
   scroller.setAttribute('role', 'group');
-  scroller.setAttribute('aria-label', label + '日趋势。使用左右方向键查看每日数据');
+  scroller.setAttribute('aria-label', '接通转率日趋势。使用左右方向键查看每日数据');
   const graph = document.createElement('canvas');
   graph.setAttribute('aria-hidden', 'true');
   const months = document.createElement('div');
@@ -105,9 +109,9 @@ function makeChart(root, label, days, holidays) {
   const height = 236, top = 14, bottom = 205, padding = 12;
   const hidden = new Set();
   let width = 720, spacing = 1, activeDay = null, series = [];
+  let days = [], monthStarts = [], holidayBands = [];
   const x = day => padding + (day + 0.5) * spacing;
-  const holidayByDay = days.map((_, day) => holidays.find(({start, end}) => start <= day && day <= end));
-  const monthStarts = days.flatMap((day, index) => day.endsWith('-01') ? [index] : []);
+  const consecutive = (left, right) => days[right]?.offset - days[left]?.offset === 1;
 
   function draw() {
     if (plot.hidden) return;
@@ -119,7 +123,7 @@ function makeChart(root, label, days, holidays) {
     const step = tickStep(max || 0.01);
     const limit = Math.max(1, Math.ceil(max / step - 1e-10));
     const y = value => bottom - value * (bottom - top) / (limit * step);
-    for (const {start, end} of holidays) {
+    for (const {start, end} of holidayBands) {
       context.fillStyle = '#f9e5e0';
       context.fillRect(x(start - 0.5), top, (end - start + 1) * spacing, bottom - top);
     }
@@ -134,8 +138,12 @@ function makeChart(root, label, days, holidays) {
     axis.replaceChildren(...ticks);
     months.replaceChildren(...monthStarts.map((start, index) => {
       const end = monthStarts[index + 1] ?? days.length;
+      const skipped = start > 0 && !consecutive(start - 1, start);
+      context.strokeStyle = skipped ? '#b0b7af' : '#e3e5dd';
+      if (skipped) context.setLineDash([4, 3]);
       line(context, x(start - 0.5), top, x(start - 0.5), bottom);
-      return axisLabel((index + 1) + '月', bottom + 16, x((start + end - 1) / 2));
+      if (skipped) context.setLineDash([]);
+      return axisLabel(days[start].month + '月', bottom + 16, x((start + end - 1) / 2));
     }));
     function drawSeries(item, color, holiday = false) {
       const {values, dash} = item;
@@ -143,15 +151,17 @@ function makeChart(root, label, days, holidays) {
       context.lineWidth = holiday ? 2.4 : 2;
       context.setLineDash(holiday ? dash : []);
       context.beginPath();
+      const joinsPrevious = day => values[day - 1] != null && consecutive(day - 1, day);
       for (let day = 0; day < values.length; day++) {
         const rate = values[day];
         if (rate == null) continue;
-        if (values[day - 1] != null) context.lineTo(x(day), y(rate));
+        if (joinsPrevious(day)) context.lineTo(x(day), y(rate));
         else context.moveTo(x(day), y(rate));
       }
       context.stroke();
       for (let day = 0; day < values.length; day++) {
-        if (values[day] == null || values[day - 1] != null || values[day + 1] != null) continue;
+        if (values[day] == null || joinsPrevious(day) ||
+            (values[day + 1] != null && joinsPrevious(day + 1))) continue;
         context.beginPath();
         context.arc(x(day), y(values[day]), 2, 0, Math.PI * 2);
         context.fill();
@@ -160,7 +170,7 @@ function makeChart(root, label, days, holidays) {
     for (const item of shown) drawSeries(item, item.color);
     context.save();
     context.beginPath();
-    for (const {start, end} of holidays) {
+    for (const {start, end} of holidayBands) {
       context.rect(x(start - 0.5), top - 3, (end - start + 1) * spacing, bottom - top + 6);
     }
     context.clip();
@@ -187,9 +197,9 @@ function makeChart(root, label, days, holidays) {
       activeDay = index;
       draw();
     }
-    const holiday = holidayByDay[index];
+    const {date, holiday} = days[index];
     const title = document.createElement('strong');
-    title.textContent = days[index] + (holiday ? ' · ' + holiday.name : '');
+    title.textContent = date + (holiday ? ' · ' + holiday : '');
     const lines = series.filter(item => !hidden.has(item.name)).map(item => {
       const row = document.createElement('div');
       const name = document.createElement('span');
@@ -261,11 +271,22 @@ function makeChart(root, label, days, holidays) {
   window.addEventListener('resize', draw);
   window.visualViewport?.addEventListener('resize', draw);
 
-  return (departments, numerator, denominator) => {
+  return (selectedDays, departments) => {
+    days = selectedDays;
+    monthStarts = days.flatMap(({date}, index) => date.endsWith('-01') ? [index] : []);
+    holidayBands = [];
+    days.forEach(({holiday}, day) => {
+      if (!holiday) return;
+      if (day > 0 && holiday === days[day - 1].holiday && consecutive(day - 1, day)) {
+        holidayBands.at(-1).end = day;
+      } else {
+        holidayBands.push({start: day, end: day});
+      }
+    });
     const dashPatterns = {'小学': [], '初中': [4, 2], '高中': [2, 2]};
     series = departments.map(({name, color, totals}) => ({
       name, color, dash: dashPatterns[name],
-      values: totals.map(total => total?.[denominator] > 0 ? total[numerator] / total[denominator] : null),
+      values: totals.map(total => total?.[0] > 0 ? total[1] / total[0] : null),
     })).filter(item => item.values.some(value => value !== null));
     empty.hidden = Boolean(series.length);
     plot.hidden = legend.hidden = !series.length;
@@ -297,19 +318,23 @@ async function start() {
     const snapshot = await response.json();
     const startDate = Date.parse(snapshot.start);
     const offset = day => (Date.parse(day) - startDate) / dayMs;
-    const days = Array.from({length: offset(snapshot.end) + 1}, (_, day) =>
-      new Date(startDate + day * dayMs).toISOString().slice(0, 10));
     const holidays = snapshot.holidays.map(([name, start, end]) => ({name, start: offset(start), end: offset(end)}));
+    const days = Array.from({length: offset(snapshot.end) + 1}, (_, day) => {
+      const date = new Date(startDate + day * dayMs).toISOString().slice(0, 10);
+      const holiday = holidays.find(({start, end}) => start <= day && day <= end)?.name;
+      return {date, offset: day, month: Number(date.slice(5, 7)), holiday};
+    });
+    const months = [...new Set(days.map(({month}) => month))];
+    monthSelect.replaceChildren(...months.map(month => new Option(month + '月', month, true, true)));
     selects.forEach((select, index) => {
       select.replaceChildren(...snapshot[filterKeys[index]].map((name, id) => new Option(name, id, true, true)));
     });
     document.querySelector('#trend-results').hidden = false;
-    const connected = makeChart(document.querySelector('#connected-trend'), '接通转率', days, holidays);
-    const pv = makeChart(document.querySelector('#pv-trend'), 'pv转率', days, holidays);
+    const connected = makeChart(document.querySelector('#connected-trend'));
     const render = () => {
-      const data = aggregate(snapshot, days.length);
-      connected(data, 1, 0);
-      pv(data, 2, 1);
+      const chosen = selection(monthSelect);
+      const selectedDays = chosen.size ? days.filter(({month}) => chosen.has(month)) : days;
+      connected(selectedDays, aggregate(snapshot, selectedDays));
     };
     form.addEventListener('change', render);
     form.addEventListener('reset', () => setTimeout(render, 0));
