@@ -24,15 +24,27 @@ function aggregate(snapshot, dayCount) {
 }
 
 function surface(canvas, width, height) {
-  const ratio = window.devicePixelRatio || 1;
-  canvas.width = Math.round(width * ratio);
-  canvas.height = Math.round(height * ratio);
+  const ratio = Math.min(4, Math.max(2, window.devicePixelRatio * (window.visualViewport?.scale ?? 1)));
+  const pixelWidth = Math.round(width * ratio);
+  const pixelHeight = Math.round(height * ratio);
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
   canvas.style.width = width + 'px';
   canvas.style.height = height + 'px';
   const context = canvas.getContext('2d');
-  context.scale(canvas.width / width, canvas.height / height);
-  context.font = '12px "PingFang SC", sans-serif';
+  context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+  context.clearRect(0, 0, width, height);
+  context.lineWidth = 1;
+  context.lineCap = context.lineJoin = 'round';
   return context;
+}
+
+function axisLabel(text, top, left) {
+  const label = document.createElement('span');
+  label.textContent = text;
+  label.style.top = top + 'px';
+  if (left !== undefined) label.style.left = left + 'px';
+  return label;
 }
 
 function line(context, x1, y1, x2, y2) {
@@ -60,8 +72,8 @@ function legendItem(tag, label, color) {
 function makeChart(root, label, days, holidays) {
   const plot = document.createElement('div');
   plot.className = 'trend-plot';
-  const axis = document.createElement('canvas');
-  axis.className = 'trend-y-axis';
+  const axis = document.createElement('div');
+  axis.className = 'trend-y-axis rate-trend-y-labels';
   axis.setAttribute('aria-hidden', 'true');
   const scroller = document.createElement('div');
   scroller.className = 'trend-scroll';
@@ -70,6 +82,9 @@ function makeChart(root, label, days, holidays) {
   scroller.setAttribute('aria-label', label + '日趋势。使用左右方向键查看每日数据');
   const graph = document.createElement('canvas');
   graph.setAttribute('aria-hidden', 'true');
+  const months = document.createElement('div');
+  months.className = 'rate-trend-month-labels';
+  months.setAttribute('aria-hidden', 'true');
   const tooltip = document.createElement('div');
   tooltip.className = 'trend-tooltip';
   tooltip.hidden = true;
@@ -83,11 +98,11 @@ function makeChart(root, label, days, holidays) {
   const empty = document.createElement('p');
   empty.className = 'trend-empty';
   empty.textContent = '当前筛选条件下没有可展示的数据。';
-  scroller.append(graph, tooltip);
+  scroller.append(graph, months, tooltip);
   plot.append(axis, scroller);
   root.append(plot, legend, empty, live);
 
-  const height = 236, axisWidth = 68, top = 14, bottom = 205, padding = 12;
+  const height = 236, top = 14, bottom = 205, padding = 12;
   const hidden = new Set();
   let width = 720, spacing = 1, activeDay = null, series = [];
   const x = day => padding + (day + 0.5) * spacing;
@@ -99,7 +114,6 @@ function makeChart(root, label, days, holidays) {
     width = Math.max(720, scroller.clientWidth);
     spacing = (width - 2 * padding) / days.length;
     const context = surface(graph, width, height);
-    const yAxis = surface(axis, axisWidth, height);
     const shown = series.filter(item => !hidden.has(item.name));
     const max = Math.max(0, ...series.flatMap(item => item.values));
     const step = tickStep(max || 0.01);
@@ -111,23 +125,22 @@ function makeChart(root, label, days, holidays) {
     }
 
     context.strokeStyle = '#e3e5dd';
-    yAxis.fillStyle = context.fillStyle = '#4e5a52';
-    yAxis.textAlign = 'right';
-    context.textAlign = 'center';
+    const ticks = [];
     for (let tick = 0; tick <= limit; tick++) {
       const rate = tick * step;
       line(context, 0, y(rate), width - padding, y(rate));
-      yAxis.fillText(percent(rate), axisWidth - 8, y(rate) + 4);
+      ticks.push(axisLabel(percent(rate), y(rate)));
     }
-    monthStarts.forEach((start, index) => {
+    axis.replaceChildren(...ticks);
+    months.replaceChildren(...monthStarts.map((start, index) => {
       const end = monthStarts[index + 1] ?? days.length;
       line(context, x(start - 0.5), top, x(start - 0.5), bottom);
-      context.fillText((index + 1) + '月', x((start + end - 1) / 2), bottom + 20);
-    });
+      return axisLabel((index + 1) + '月', bottom + 16, x((start + end - 1) / 2));
+    }));
     function drawSeries(item, color, holiday = false) {
       const {values, dash} = item;
       context.strokeStyle = context.fillStyle = color;
-      context.lineWidth = holiday ? 2 : 1.65;
+      context.lineWidth = holiday ? 2.4 : 2;
       context.setLineDash(holiday ? dash : []);
       context.beginPath();
       for (let day = 0; day < values.length; day++) {
@@ -235,7 +248,18 @@ function makeChart(root, label, days, holidays) {
     const next = activeDay === null ? firstVisible : activeDay + (event.key === 'ArrowLeft' ? -1 : 1);
     showDay(Math.max(0, Math.min(days.length - 1, next)), true);
   });
-  new ResizeObserver(draw).observe(plot);
+  new ResizeObserver(draw).observe(plot, {box: 'device-pixel-content-box'});
+  function watchResolution() {
+    // The pixel density can change while the plot retains the same CSS dimensions.
+    const resolution = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    resolution.addEventListener('change', () => {
+      watchResolution();
+      draw();
+    }, {once: true});
+  }
+  watchResolution();
+  window.addEventListener('resize', draw);
+  window.visualViewport?.addEventListener('resize', draw);
 
   return (departments, numerator, denominator) => {
     const dashPatterns = {'小学': [], '初中': [4, 2], '高中': [2, 2]};

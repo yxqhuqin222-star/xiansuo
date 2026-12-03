@@ -6,6 +6,15 @@
 .rate-trend .trend-scroll{position:relative}
 .rate-trend .trend-scroll:focus-visible{outline-offset:-2px}
 .rate-trend .trend-scroll canvas{display:block}
+.rate-trend-y-labels,.rate-trend-month-labels{
+  color:#4e5a52;font-size:13px;font-variant-numeric:tabular-nums;line-height:1;
+  pointer-events:none;white-space:nowrap
+}
+.rate-trend-y-labels{position:relative;width:68px}
+.rate-trend-month-labels{position:absolute;inset:0}
+.rate-trend-y-labels span,.rate-trend-month-labels span{position:absolute}
+.rate-trend-y-labels span{right:8px;transform:translateY(-50%)}
+.rate-trend-month-labels span{transform:translate(-50%,-50%)}
 .rate-trend .trend-legend{align-items:center;margin-top:8px}
 .trend-legend .trend-holiday-key .trend-legend-line{
   height:10px;background:#f8dfda;border-bottom:2px dashed #b42318;border-radius:0
