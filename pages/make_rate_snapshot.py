@@ -39,6 +39,15 @@ def make_snapshot(database):
                     numerator, denominator = row[field]
                     item[field + '_pct'] = numerator * 100 / denominator
                 published['declines'].append(item)
+            published['rate_rows'] = []
+            for row in report['rate_rows']:
+                item = {field: row[field] for field in (
+                    'batch', 'pool', 'period', 'date', 'metric', 'comparison', 'drop', 'relative_drop',
+                )}
+                for field in ('current', 'baseline'):
+                    numerator, denominator = row[field]
+                    item[field + '_pct'] = numerator * 100 / denominator
+                published['rate_rows'].append(item)
             reports[day] = published
     return {'dates': dates, 'reports': reports}
 

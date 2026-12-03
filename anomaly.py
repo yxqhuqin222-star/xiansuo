@@ -249,7 +249,7 @@ def _all_legacy(groups):
     return bool(groups) and all(key[0] == '' for group in groups.values() for key in group)
 
 
-def comparison_stats(current, reference, label, declines, day):
+def comparison_stats(current, reference, label, declines, rate_rows, day):
     comparable = dict.fromkeys(METRICS, 0)
     matched = current.keys() & reference.keys()
     for key in sorted(matched, key=lambda item: tuple('' if value is None else value for value in item)):
@@ -261,15 +261,18 @@ def comparison_stats(current, reference, label, declines, day):
             comparable[metric] += 1
             current_rate = Fraction(now[num], now[den])
             baseline_rate = Fraction(past[num], past[den])
-            if current_rate < baseline_rate:
-                drop = (baseline_rate - current_rate) * 100
-                declines.append((drop, {
-                    'batch': batch, 'pool': pool or '', 'period': period or '', 'date': day,
-                    'metric': metric, 'comparison': label,
-                    'current': [now[num], now[den]], 'baseline': [past[num], past[den]],
-                    'drop': float(drop),
-                    'relative_drop': float((baseline_rate - current_rate) / baseline_rate),
-                }))
+            drop = (baseline_rate - current_rate) * 100
+            row = {
+                'batch': batch, 'pool': pool or '', 'period': period or '', 'date': day,
+                'metric': metric, 'comparison': label,
+                'current': [now[num], now[den]], 'baseline': [past[num], past[den]],
+                'drop': float(drop),
+                'relative_drop': float((baseline_rate - current_rate) / baseline_rate)
+                if baseline_rate else None,
+            }
+            rate_rows.append((drop, row))
+            if drop > 0:
+                declines.append((drop, row))
     return {'current': len(current), 'batches': len(reference),
             'matched': len(matched), 'comparable': comparable}
 
@@ -304,6 +307,7 @@ def compare(path, requested):
         pools = sorted(current_pools)
         comparisons = []
         declines = []
+        rate_rows = []
         for label, baseline in baselines.items():
             current_pools = grouped_by_pool(pool_batches.get(day, {}))
             reference_pools = grouped_by_pool(pool_batches.get(baseline, {}))
@@ -314,7 +318,7 @@ def compare(path, requested):
             if current_pools and reference_pools:
                 for pool in sorted(current_pools.keys() | reference_pools.keys()):
                     by_pool[pool] = comparison_stats(current_pools.get(pool, {}), reference_pools.get(pool, {}),
-                                                     label, declines, day)
+                                                     label, declines, rate_rows, day)
                 stats = {
                     field: sum(item[field] for item in by_pool.values()) for field in ('current', 'batches', 'matched')
                 }
@@ -331,11 +335,13 @@ def compare(path, requested):
                 else:
                     now = {(period, None, batch): counts for (period, batch), counts in current.items()}
                     past = {(period, None, batch): counts for (period, batch), counts in reference.items()}
-                stats = comparison_stats(now, past, label, declines, day)
+                stats = comparison_stats(now, past, label, declines, rate_rows, day)
             comparisons.append({'label': label, 'date': baseline, 'by_pool': by_pool, **stats})
     declines.sort(key=lambda record: record[0], reverse=True)
+    rate_rows.sort(key=lambda record: record[0], reverse=True)
     return {'dates': dates, 'date': day, 'metrics': list(METRICS), 'batches': len(current),
             'pools': pools,
             'periods': sorted({period for period, _ in current if period}),
             'batch_names': sorted({batch for _, batch in current}),
-            'comparisons': comparisons, 'declines': [row for _, row in declines]}
+            'comparisons': comparisons, 'declines': [row for _, row in declines],
+            'rate_rows': [row for _, row in rate_rows]}

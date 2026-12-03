@@ -25,10 +25,36 @@ class RateMonitorTests(unittest.TestCase):
         self.assertEqual(report['batch_names'], ['act_A'])
         item = next(row for row in report['declines'] if row['metric'] == '接通转化率')
         self.assertEqual((item['current_pct'], item['baseline_pct'], item['drop']), (2, 6, 4))
+        rate_item = next(row for row in report['rate_rows'] if row['metric'] == '接通转化率')
+        self.assertEqual((rate_item['current_pct'], rate_item['baseline_pct'], rate_item['drop']), (2, 6, 4))
         self.assertEqual(set(item), {
             'batch', 'pool', 'period', 'date', 'metric', 'comparison',
             'drop', 'relative_drop', 'current_pct', 'baseline_pct',
         })
+        self.assertEqual(set(rate_item), set(item))
+
+    def test_rate_rows_include_equal_and_increased_rates_without_marking_them_as_declines(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'rates.sqlite3'
+            save_counts(path, {
+                '2026-12-01': {
+                    ('寒4期', '甲', 'same'): (100, 50, 25, 10),
+                    ('寒4期', '甲', 'up'): (100, 50, 25, 10),
+                    ('寒4期', '甲', 'down'): (100, 50, 25, 10),
+                },
+                '2026-12-02': {
+                    ('寒4期', '甲', 'same'): (100, 50, 25, 10),
+                    ('寒4期', '甲', 'up'): (100, 60, 30, 12),
+                    ('寒4期', '甲', 'down'): (100, 40, 20, 8),
+                },
+            })
+            report = compare(path, '')
+
+        rows = [row for row in report['rate_rows']
+                if row['comparison'] == '昨天' and row['metric'] == 'AI接通率']
+        self.assertEqual({row['batch'] for row in rows}, {'same', 'up', 'down'})
+        self.assertEqual({row['batch'] for row in report['declines'] if row['metric'] == 'AI接通率'}, {'down'})
+        self.assertEqual({row['batch']: row['drop'] for row in rows}, {'same': 0, 'up': -10, 'down': 10})
 
     def test_compares_same_pool_and_batch_using_totals_across_departments(self):
         rows = [
