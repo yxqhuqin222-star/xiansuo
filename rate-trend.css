@@ -1,0 +1,25 @@
+.rate-trend .intro{padding-bottom:18px}
+.rate-trend .trend-period{margin:5px 0 0}
+.rate-trend .monitor-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rate-trend .trend-metric{flex-wrap:wrap;row-gap:4px;margin-bottom:8px}
+.trend-metric p{margin:0;color:var(--muted);font-size:13px}
+.rate-trend .trend-scroll{position:relative}
+.rate-trend .trend-scroll:focus-visible{outline-offset:-2px}
+.rate-trend .trend-scroll canvas{display:block}
+.rate-trend .trend-legend{align-items:center;margin-top:8px}
+.trend-legend .trend-holiday-key .trend-legend-line{
+  height:10px;background:#f8dfda;border-bottom:2px dashed #b42318;border-radius:0
+}
+.trend-tooltip{
+  position:absolute;z-index:1;pointer-events:none;min-width:132px;padding:8px 10px;
+  border:1px solid var(--line);border-radius:7px;background:var(--surface);
+  box-shadow:0 2px 8px #231a121a;color:var(--ink);font-size:12px;
+  line-height:1.55;font-variant-numeric:tabular-nums
+}
+.trend-tooltip strong{display:block;margin-bottom:3px}
+.trend-tooltip div{display:flex;justify-content:space-between;gap:12px}
+.trend-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:600px){
+  .rate-trend .monitor-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rate-trend .trend-legend{gap:4px 12px}
+}
