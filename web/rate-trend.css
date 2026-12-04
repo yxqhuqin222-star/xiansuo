@@ -2,7 +2,19 @@
 .rate-trend .trend-period{margin:5px 0 0}
 .rate-trend .monitor-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
 .rate-trend .monitor-filters .field-wrap:nth-child(4) .multi-select__panel{left:auto;right:0}
-.rate-trend .trend-metric{flex-wrap:wrap;row-gap:4px;margin-bottom:8px}
+.rate-trend .trend-metric{flex-wrap:wrap;row-gap:8px;margin-bottom:8px}
+.trend-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.trend-granularity{display:inline-flex;overflow:hidden;border:1px solid var(--control-line);border-radius:8px}
+.trend-granularity button{
+  border:0;background:transparent;color:var(--muted);cursor:pointer;
+  padding:5px 12px;font:inherit;font-size:13px;line-height:1.4;
+  font-variant-numeric:tabular-nums
+}
+.trend-granularity button+button{border-left:1px solid var(--control-line)}
+.trend-granularity button[aria-pressed="true"]{background:var(--action-soft);color:var(--action-hover);font-weight:600}
+.trend-granularity button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.trend-toggle{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;cursor:pointer}
+.trend-toggle input{width:15px;height:15px;margin:0;accent-color:var(--action)}
 .trend-metric p{margin:0;color:var(--muted);font-size:13px}
 .rate-trend .trend-scroll{position:relative}
 .rate-trend .trend-scroll:focus-visible{outline-offset:-2px}
@@ -17,8 +29,9 @@
 .rate-trend-y-labels span{right:8px;transform:translateY(-50%)}
 .rate-trend-month-labels span{transform:translate(-50%,-50%)}
 .rate-trend .trend-legend{align-items:center;margin-top:8px}
+.rate-trend .trend-plot[hidden],.rate-trend .trend-legend[hidden],.rate-trend .trend-legend [hidden]{display:none}
 .trend-legend .trend-holiday-key .trend-legend-line{
-  height:10px;background:#f8dfda;border-bottom:2px dashed #b42318;border-radius:0
+  height:10px;background:#f9e5e0;border-radius:0
 }
 .trend-tooltip{
   position:absolute;z-index:1;pointer-events:none;min-width:132px;padding:8px 10px;
@@ -32,7 +45,11 @@
 @media(max-width:800px){
   .rate-trend .monitor-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
   .rate-trend .monitor-filters .field-wrap:nth-child(even) .multi-select__panel{left:auto;right:0}
+  .rate-trend .trend-metric{gap:8px}
+  .trend-toolbar{width:100%;justify-content:space-between}
 }
 @media(max-width:600px){
   .rate-trend .trend-legend{gap:4px 12px}
+  .trend-granularity button{padding:6px 14px}
+  .rate-trend .trend-toolbar{gap:8px}
 }
