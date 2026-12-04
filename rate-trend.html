@@ -22,7 +22,7 @@
   <main class="monitor-shell rate-trend">
     <header class="intro">
       <h1>转率趋势</h1>
-      <p class="monitor-note trend-period">2026 年 1–11 月 · 按日</p>
+      <p id="trend-period" class="monitor-note trend-period">2026 年 1–11 月 · 按周</p>
     </header>
     <p id="trend-status" class="monitor-note" role="status">正在读取数据…</p>
     <div id="trend-results" hidden>
@@ -56,7 +56,15 @@
             <h2 id="connected-trend-heading">接通转率</h2>
             <p>例子量 ÷ 接通线索量</p>
           </div>
-          <button id="trend-export" class="secondary-button" type="button" disabled>导出 Excel</button>
+          <div class="trend-toolbar">
+            <div class="trend-granularity" role="group" aria-label="时间粒度">
+              <button type="button" data-granularity="day" aria-pressed="false">日</button>
+              <button type="button" data-granularity="week" aria-pressed="true">周</button>
+              <button type="button" data-granularity="month" aria-pressed="false">月</button>
+            </div>
+            <label class="trend-toggle"><input type="checkbox" id="trend-shared-axis"> 统一纵轴</label>
+            <button id="trend-export" class="secondary-button" type="button" disabled>导出 Excel</button>
+          </div>
         </div>
         <p id="trend-export-error" class="error" role="alert"></p>
         <p id="trend-outlier-status" class="monitor-note" role="status" hidden></p>
