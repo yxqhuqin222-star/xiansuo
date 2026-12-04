@@ -6,6 +6,7 @@ const monthSelect = document.querySelector('#trend-months');
 const colors = {'小学': '#2667a7', '初中': '#18734f', '高中': '#8251a2'};
 const holidayColor = '#b42318';
 const percent = value => value == null ? '—' : (value * 100).toFixed(2) + '%';
+const connectionRate = total => total?.[0] > 0 ? total[1] / total[0] : null;
 
 const selection = select => new Set(Array.from(select.selectedOptions, option => Number(option.value)));
 
@@ -286,7 +287,7 @@ function makeChart(root) {
     const dashPatterns = {'小学': [], '初中': [4, 2], '高中': [2, 2]};
     series = departments.map(({name, color, totals}) => ({
       name, color, dash: dashPatterns[name],
-      values: totals.map(total => total?.[0] > 0 ? total[1] / total[0] : null),
+      values: totals.map(connectionRate),
     })).filter(item => item.values.some(value => value !== null));
     empty.hidden = Boolean(series.length);
     plot.hidden = legend.hidden = !series.length;
@@ -331,10 +332,30 @@ async function start() {
     });
     document.querySelector('#trend-results').hidden = false;
     const connected = makeChart(document.querySelector('#connected-trend'));
+    const exportButton = document.querySelector('#trend-export');
+    const exportError = document.querySelector('#trend-export-error');
+    let exportRows = [];
+    exportButton.addEventListener('click', () => {
+      exportError.textContent = '';
+      try {
+        const headers = ['日期', '学部', '接通线索量', '例子量', '接通转率'];
+        window.dashboardExcel.download(document.title, headers, exportRows);
+      } catch (error) {
+        exportError.textContent = '导出失败，请重试。';
+        console.error(error);
+      }
+    });
     const render = () => {
       const chosen = selection(monthSelect);
       const selectedDays = chosen.size ? days.filter(({month}) => chosen.has(month)) : days;
-      connected(selectedDays, aggregate(snapshot, selectedDays));
+      const departments = aggregate(snapshot, selectedDays);
+      connected(selectedDays, departments);
+      exportRows = selectedDays.flatMap(({date}, index) => departments.flatMap(({name, totals}) => {
+        const total = totals[index];
+        return total ? [[date, name, ...total, [connectionRate(total), '0.00%']]] : [];
+      }));
+      exportButton.disabled = !exportRows.length;
+      exportError.textContent = '';
     };
     form.addEventListener('change', render);
     form.addEventListener('reset', () => setTimeout(render, 0));

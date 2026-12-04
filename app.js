@@ -90,10 +90,11 @@ headers.forEach(button=>button.addEventListener('click',()=>{
   showSort();load();
 }));
 document.querySelector('#export').addEventListener('click',async event=>{
-  const button=event.currentTarget,p=params(),now=new Date(),pad=n=>String(n).padStart(2,'0');
-  const filename=`关联数据_${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}.xlsx`;for(const key of cols)if(visible.has(key))p.append('column',key);
+  const button = event.currentTarget, p = params();
+  const filename = window.dashboardExcel.filename(document.title);
+  for (const key of cols) if (visible.has(key)) p.append('column', key);
   exporting=true;updateExportState();button.textContent='正在导出…';document.querySelector('#export-error').textContent='';
-  try{const response=await dashboardFetch('/api/export?'+p);if(!response.ok){const data=await response.json();throw new Error(data.error||'导出失败')}const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){document.querySelector('#export-error').textContent='导出失败：'+e.message}finally{exporting=false;updateExportState();button.textContent='导出 Excel'}
+  try{const response=await dashboardFetch('/api/export?'+p);if(!response.ok){const data=await response.json();throw new Error(data.error||'导出失败')}window.dashboardExcel.save(await response.blob(), filename)}catch(e){document.querySelector('#export-error').textContent='导出失败：'+e.message}finally{exporting=false;updateExportState();button.textContent='导出 Excel'}
 });
 const refreshButton=document.querySelector('#refresh-data'),uploadStatus=document.querySelector('#upload-status');
 refreshButton.addEventListener('click',async()=>{

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./rate-trend.css">
   <script type="module" src="./ui.js"></script>
+  <script src="./xlsx-lite.js" defer></script>
   <script type="module" src="./rate-trend.js"></script>
 </head>
 <body data-snapshot="./snapshot/rate-trend.json">
@@ -51,9 +52,13 @@
       </section>
       <section class="trends" aria-labelledby="connected-trend-heading">
         <div class="section-head trend-metric">
-          <h2 id="connected-trend-heading">接通转率</h2>
-          <p>例子量 ÷ 接通线索量</p>
+          <div>
+            <h2 id="connected-trend-heading">接通转率</h2>
+            <p>例子量 ÷ 接通线索量</p>
+          </div>
+          <button id="trend-export" class="secondary-button" type="button" disabled>导出 Excel</button>
         </div>
+        <p id="trend-export-error" class="error" role="alert"></p>
         <div id="connected-trend"></div>
       </section>
     </div>
