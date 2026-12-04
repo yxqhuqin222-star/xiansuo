@@ -7,6 +7,8 @@ const colors = {'小学': '#2667a7', '初中': '#18734f', '高中': '#8251a2'};
 const holidayColor = '#b42318';
 const percent = value => value == null ? '—' : (value * 100).toFixed(2) + '%';
 const connectionRate = total => total?.[0] > 0 ? total[1] / total[0] : null;
+const smallSampleLimit = 500;
+const spikeRate = 0.05;
 
 const selection = select => new Set(Array.from(select.selectedOptions, option => Number(option.value)));
 
@@ -334,6 +336,7 @@ async function start() {
     const connected = makeChart(document.querySelector('#connected-trend'));
     const exportButton = document.querySelector('#trend-export');
     const exportError = document.querySelector('#trend-export-error');
+    const outlierStatus = document.querySelector('#trend-outlier-status');
     let exportRows = [];
     exportButton.addEventListener('click', () => {
       exportError.textContent = '';
@@ -349,6 +352,19 @@ async function start() {
       const chosen = selection(monthSelect);
       const selectedDays = chosen.size ? days.filter(({month}) => chosen.has(month)) : days;
       const departments = aggregate(snapshot, selectedDays);
+      let outlierCount = 0;
+      for (const {totals} of departments) {
+        totals.forEach((total, index) => {
+          if (total && total[0] < smallSampleLimit && connectionRate(total) >= spikeRate) {
+            totals[index] = null;
+            outlierCount++;
+          }
+        });
+      }
+      outlierStatus.textContent = outlierCount
+        ? `已隐藏 ${outlierCount} 个小样本异常点（接通线索量少于 ${smallSampleLimit} 且转率达到 ${spikeRate * 100}%），导出同步排除。`
+        : '';
+      outlierStatus.hidden = !outlierCount;
       connected(selectedDays, departments);
       exportRows = selectedDays.flatMap(({date}, index) => departments.flatMap(({name, totals}) => {
         const total = totals[index];
