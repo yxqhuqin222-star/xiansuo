@@ -7,6 +7,9 @@ const resetButton = byId('rate-reset');
 const uploadForm = byId('rate-upload');
 const snapshotUrl = document.body.dataset.snapshot;
 const snapshotRange = byId('rate-snapshot-range');
+const exportButton = byId('rate-export');
+const exportError = byId('rate-export-error');
+let filteredRows = [];
 let snapshotRequest;
 const states = {
   empty: byId('rate-empty'),
@@ -64,6 +67,8 @@ function combinedValues(items, values) {
 async function loadReports(preferredDay) {
   const requestId = ++reportRequest;
   loading = true;
+  exportButton.disabled = true;
+  exportError.textContent = '';
   states.error.textContent = '';
   byId('rate-list-status').textContent = '正在读取所选日期…';
   for (const id of ['rate-table', 'rate-pages', 'rate-coverage']) byId(id).hidden = true;
@@ -166,6 +171,9 @@ function renderRank() {
     matches(pools, row.pool) && matches(periods, row.period) &&
     (!batchSet.size || batchSet.has(row.batch)));
   rows.sort((left, right) => right.drop - left.drop);
+  filteredRows = rows;
+  exportButton.disabled = !rows.length;
+  exportError.textContent = '';
 
   const coverageList = byId('rate-coverage');
   let hasComparable = false;
@@ -213,6 +221,28 @@ function renderRank() {
   byId('rate-prev').disabled = page <= 1;
   byId('rate-next').disabled = page >= pages;
 }
+
+exportButton.addEventListener('click', () => {
+  exportError.textContent = '';
+  try {
+    const headers = Array.from(byId('rate-table').querySelectorAll('th'),
+      heading => heading.textContent.replace(/\s*↓$/, ''));
+    const rows = filteredRows.map(item => {
+      const rateFormat = item.metric === defaultMetric ? '0.00%' : '0.0%';
+      const current = item.current_pct ?? percent(item.current);
+      const baseline = item.baseline_pct ?? percent(item.baseline);
+      return [
+        item.batch, item.pool, item.period, item.metric, comparisonLabel(item.comparison), item.date,
+        [current / 100, rateFormat], [baseline / 100, rateFormat],
+        [item.drop, '0.00'], [item.relative_drop, '0.00%'],
+      ];
+    });
+    window.dashboardExcel.download(document.title, headers, rows);
+  } catch (error) {
+    exportError.textContent = '导出失败，请重试。';
+    console.error(error);
+  }
+});
 
 function showFirstPage() {
   page = 1;

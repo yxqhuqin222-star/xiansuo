@@ -15,14 +15,14 @@ def add_trend_page(output, snapshot):
         raise ValueError('Pages 首页缺少转率异常监控入口')
 
     html = (ROOT / 'web/rate-trend.html').read_text()
-    for asset in ('favicon.ico', 'ui.css', 'style.css', 'rate-trend.css', 'ui.js', 'rate-trend.js'):
+    for asset in ('favicon.ico', 'ui.css', 'style.css', 'rate-trend.css', 'ui.js', 'rate-trend.js', 'xlsx-lite.js'):
         html = html.replace(f'"/{asset}"', f'"./{asset}"')
     html = html.replace('href="/"', 'href="./"')
     html = html.replace('本地数据看板', '公开数据快照')
     html = html.replace('"/rate-trend.json"', '"./snapshot/rate-trend.json"')
     (output / 'snapshot').mkdir(exist_ok=True)
     shutil.copy2(snapshot, output / 'snapshot/rate-trend.json')
-    for asset in ('rate-trend.css', 'rate-trend.js'):
+    for asset in ('rate-trend.css', 'rate-trend.js', 'xlsx-lite.js'):
         shutil.copy2(ROOT / 'web' / asset, output / asset)
     (output / 'rate-trend.html').write_text(html)
     if TREND_LINK not in home:

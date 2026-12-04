@@ -39,7 +39,7 @@ for name in ('app.py', 'data_layer.py', 'anomaly.py'):
 shutil.copy2(root / 'pages/backend.py', output / 'python/backend.py')
 for name in ('worker.js', 'client.js'):
     shutil.copy2(root / 'pages' / name, output / name)
-for name in ('style.css', 'app.js', 'rate-monitor.js', 'favicon.ico'):
+for name in ('style.css', 'app.js', 'rate-monitor.js', 'xlsx-lite.js', 'favicon.ico'):
     shutil.copy2(root / 'web' / name, output / name)
 shutil.copytree(root / 'web/fonts', output / 'fonts')
 for name in ('ui.js', 'ui.css'):
@@ -53,7 +53,7 @@ def read_html(name, scripts):
     return html.replace('本地数据看板', '公开数据快照')
 
 
-html = read_html('index.html', ('app.js',))
+html = read_html('index.html', ('app.js', 'xlsx-lite.js'))
 html = html.replace(
     '<!-- local module link -->',
     '<a class="secondary-button module-link" href="./rate-monitor.html">转率异常监控</a>',
@@ -62,7 +62,7 @@ html = html.replace('<script src="./app.js" defer></script>', '<script src="./cl
 html = html.replace('>更新数据</button>', '>刷新数据</button>')
 (output / 'index.html').write_text(html)
 
-rate_html = read_html('rate-monitor.html', ('rate-monitor.js',))
+rate_html = read_html('rate-monitor.html', ('rate-monitor.js', 'xlsx-lite.js'))
 rate_html = rate_html.replace('<body>', '<body data-snapshot="./snapshot/rate-monitor.json">')
 rate_html = rate_html.replace('href="/"', 'href="./"')
 upload_start = rate_html.index('    <section class="filters" aria-labelledby="upload-title">')

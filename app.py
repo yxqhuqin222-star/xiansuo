@@ -221,7 +221,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Type', 'application/json; charset=utf-8')
         elif url.path in ('/', '/batch-monitor', '/rate-monitor', '/rate-monitor.js',
                          '/rate-trend', '/rate-trend.js', '/rate-trend.css',
-                         '/style.css', '/app.js', '/ui.css', '/ui.js'):
+                         '/style.css', '/app.js', '/ui.css', '/ui.js', '/xlsx-lite.js'):
             name = {'/': 'index.html', '/batch-monitor': 'index.html',
                     '/rate-monitor': 'rate-monitor.html',
                     '/rate-trend': 'rate-trend.html'}.get(url.path, url.path[1:])

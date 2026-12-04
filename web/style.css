@@ -159,6 +159,8 @@ th[aria-sort="descending"] .sort-button span::after{border-top-color:var(--actio
 .monitor-coverage{font-size:13px;line-height:1.6;color:var(--muted);margin:12px 0 16px;padding-left:20px}
 .monitor-table td:nth-child(n+7),.monitor-table th:nth-child(n+7){text-align:right}
 .monitor-table td:nth-child(9).rate-decline{color:#9a2b23;font-weight:650}
+.monitor-table-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 8px}
+.monitor-table-tools p{margin:0}
 .monitor-table small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
 .monitor-shell [hidden]{display:none!important}
 @media(min-width:1051px){
